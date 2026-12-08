@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Lint, types, tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.12.22"
+          python-version: "3.12"
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy
+      - run: uv run pytest
+
+  compose:
+    name: docker compose smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker compose up --build --wait --wait-timeout 180
+      - name: Call every endpoint through the gateway
+        run: |
+          set -euo pipefail
+          base=http://localhost:8000
+          curl -fsS "$base/get?foo=bar" | jq -e '.patched == true and .args.foo == "bar"'
+          curl -fsS --json '{"name": "Ada", "age": 36}' "$base/post" | jq -e '.form == {"name": "Ada", "age": "36"}'
+          curl -fsS "$base/html" | grep -q '#so#'
+          test "$(curl -fsS "$base/stream/2048" | wc -c)" -eq 2048
+      - if: failure()
+        run: docker compose logs
+      - if: always()
+        run: docker compose down
