@@ -1,0 +1,6 @@
+# Only the package and its lock go into the build context.
+*
+!pyproject.toml
+!uv.lock
+!src/
+**/__pycache__

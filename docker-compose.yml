@@ -1,0 +1,39 @@
+name: httpbin-gateway
+
+services:
+  gateway:
+    build: .
+    image: httpbin-gateway:local
+    ports:
+      - "${GATEWAY_PORT:-8000}:8000"
+    environment:
+      UPSTREAM_URL: ${UPSTREAM_URL:-http://httpbin:8080}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+    depends_on:
+      httpbin:
+        condition: service_healthy
+    restart: unless-stopped
+
+  httpbin:
+    # psf/httpbin is the maintained fork of the original httpbin, the one behind httpbin.org.
+    # Its images from 0.10.3 on crash at start with the default gevent worker (gunicorn
+    # now requires gevent >= 24.10.1), so the threaded worker is set here.
+    image: ghcr.io/psf/httpbin:0.10.4@sha256:c0a0cc396b38d7083a3664076e6f728649e2b2a42ed3d493dbf9266ca55c461f
+    command:
+      - /opt/httpbin/bin/gunicorn
+      - --bind=0.0.0.0:8080
+      - --worker-class=gthread
+      - --threads=16
+      - httpbin:app
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/status/200', timeout=2)
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+    restart: unless-stopped
