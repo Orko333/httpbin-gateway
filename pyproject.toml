@@ -1,0 +1,60 @@
+[project]
+name = "httpbin-gateway"
+version = "1.0.0"
+description = "Async FastAPI gateway in front of httpbin"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi==0.165.2",
+    "httpx==0.29.0",
+    "uvicorn==0.56.0",
+    "uvloop==0.23.0; sys_platform != 'win32'",
+    "httptools==0.9.0",
+    "pydantic==2.14.4",
+    "pydantic-settings==2.16.4",
+    "structlog==26.1.0",
+    "stamina==26.2.0",
+]
+
+[project.scripts]
+httpbin-gateway = "httpbin_gateway.__main__:main"
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+    "ruff==0.17.6",
+    "mypy==2.4.1",
+]
+
+[build-system]
+requires = ["uv_build>=0.12,<0.13"]
+build-backend = "uv_build"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W", "F", "I", "N", "UP", "B", "A", "C4", "SIM", "RET", "PIE", "PT", "RUF",
+    "ASYNC", "S", "BLE", "TRY", "PERF", "PL", "ANN", "FAST", "T20", "ERA", "DTZ", "G", "LOG",
+]
+ignore = [
+    "TRY003",  # exception messages are short, human-readable details by design
+]
+
+[tool.ruff.lint.pylint]
+max-args = 7  # keyword-only parameters, named at every call site
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "PLR2004"]
+
+[tool.mypy]
+strict = true
+plugins = ["pydantic.mypy"]
+files = ["src", "tests"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["-ra", "--strict-markers", "--strict-config"]
+filterwarnings = ["error"]
